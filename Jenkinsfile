@@ -1,5 +1,6 @@
 
 pipeline {
+    // Jenkins EC2 host
     agent any
 
     environment {
@@ -20,15 +21,13 @@ pipeline {
             steps {
                 checkout scm
 
-                sh '''
-                    echo "Repository checked out successfully."
-                    echo "Branch: $BRANCH_NAME"
-                    echo "Build: $BUILD_NUMBER"
-                '''
+                echo 'Repository: AshmalFatima/Shopnexa'
+                sh 'git branch --show-current'
+                echo 'ShopNexa source code checked out successfully.'
             }
         }
 
-        // Stage 2: Build all Maven services
+        // Stage 2: Build all Maven modules using Docker
         stage('Build') {
             agent {
                 docker {
@@ -39,13 +38,13 @@ pipeline {
             }
 
             steps {
-                sh '''
-                    mvn -B -DskipTests clean package
-                '''
+                sh 'java -version'
+                sh 'mvn -version'
+                sh 'mvn -B -DskipTests clean package'
             }
         }
 
-        // Stage 3: Run backend unit tests
+        // Stage 3: Execute unit tests
         stage('Unit Tests') {
             agent {
                 docker {
@@ -56,9 +55,7 @@ pipeline {
             }
 
             steps {
-                sh '''
-                    mvn -B test
-                '''
+                sh 'mvn -B test'
             }
         }
 
@@ -74,10 +71,9 @@ pipeline {
                 sh '''
                     set -eu
 
-                    echo "Preparing test result directories..."
                     mkdir -p test-results/screenshots
 
-                    echo "Starting Selenium Chrome container..."
+                    echo "Starting Selenium Chrome..."
 
                     docker rm -f shopnexa-selenium >/dev/null 2>&1 || true
 
@@ -87,7 +83,7 @@ pipeline {
                         --shm-size=2g \
                         selenium/standalone-chrome:latest
 
-                    echo "Waiting for Selenium to become ready..."
+                    echo "Waiting for Selenium..."
 
                     python3 - <<'PY'
 import json
@@ -111,7 +107,7 @@ for attempt in range(60):
     time.sleep(2)
 
 else:
-    raise SystemExit("Selenium did not become ready within 120 seconds.")
+    raise SystemExit("Selenium failed to start within 120 seconds.")
 PY
 
                     echo "Creating Python virtual environment..."
@@ -120,11 +116,11 @@ PY
 
                     . /tmp/shopnexa-functional-venv/bin/activate
 
-                    echo "Installing functional testing dependencies..."
+                    echo "Installing Selenium dependencies..."
 
                     pip install -r tests/functional/requirements.txt
 
-                    echo "Running Selenium functional tests..."
+                    echo "Executing functional tests..."
 
                     pytest tests/functional/test_shopnexa.py \
                         --junitxml=test-results/functional-results.xml \
@@ -142,30 +138,31 @@ PY
             }
         }
 
-        // Stage 5: Build and push Docker images
+        // Stage 5: Build, tag and push application images
         stage('Docker Image Creation and Push') {
-
             steps {
                 withCredentials([
                     usernamePassword(
                         credentialsId: 'dockerhub-credentials',
                         usernameVariable: 'DOCKERHUB_USERNAME',
-                        passwordVariable: 'DOCKERHUB_PASSWORD'
+                        passwordVariable: 'DOCKERHUB_TOKEN'
                     )
                 ]) {
-
                     sh '''
                         set -eu
 
-                        echo "$DOCKERHUB_PASSWORD" | docker login \
-                            -u "$DOCKERHUB_USERNAME" \
-                            --password-stdin
-
+                        # Log out even if an image build or push fails.
                         trap 'docker logout >/dev/null 2>&1 || true' EXIT
 
+                        # Authenticate with Docker Hub.
+                        echo "$DOCKERHUB_TOKEN" | docker login \
+                            --username "$DOCKERHUB_USERNAME" \
+                            --password-stdin
+
+                        # Build and push an individual backend service.
                         build_and_push_backend() {
-                            SERVICE="$1"
-                            DOCKERFILE="$2"
+                            DOCKERFILE="$1"
+                            SERVICE="$2"
 
                             echo "Building $SERVICE..."
 
@@ -175,12 +172,11 @@ PY
                                 -t "$DOCKERHUB_REPO:$SERVICE-latest" \
                                 .
 
-                            echo "Pushing $SERVICE images..."
-
                             docker push "$DOCKERHUB_REPO:$SERVICE-$BUILD_NUMBER"
                             docker push "$DOCKERHUB_REPO:$SERVICE-latest"
                         }
 
+                        # Six backend microservices.
                         build_and_push_backend auth-service auth-service
                         build_and_push_backend product-service product-service
                         build_and_push_backend order-service order-service
@@ -188,6 +184,7 @@ PY
                         build_and_push_backend notification-service notification-service
                         build_and_push_backend api-gateway api-gateway
 
+                        # Build and push frontend.
                         echo "Building frontend..."
 
                         docker build \
@@ -196,34 +193,27 @@ PY
                             -t "$DOCKERHUB_REPO:frontend-latest" \
                             .
 
-                        echo "Pushing frontend images..."
-
                         docker push "$DOCKERHUB_REPO:frontend-$BUILD_NUMBER"
                         docker push "$DOCKERHUB_REPO:frontend-latest"
 
-                        echo "All seven application images built and pushed successfully."
+                        echo "All seven application images pushed successfully."
                     '''
                 }
             }
         }
     }
 
-    // Reports and final pipeline status
     post {
-
         always {
-            echo 'Publishing test results...'
+            // Publish Maven unit test results
+            junit allowEmptyResults: true,
+                  testResults: '**/target/surefire-reports/TEST-*.xml'
 
-            junit(
-                allowEmptyResults: true,
-                testResults: '**/target/surefire-reports/TEST-*.xml'
-            )
+            // Publish Selenium functional test results
+            junit allowEmptyResults: true,
+                  testResults: 'test-results/functional-results.xml'
 
-            junit(
-                allowEmptyResults: true,
-                testResults: 'test-results/functional-results.xml'
-            )
-
+            // Archive HTML report and failure screenshots
             archiveArtifacts(
                 artifacts: 'test-results/**',
                 allowEmptyArchive: true,
@@ -232,11 +222,11 @@ PY
         }
 
         success {
-            echo 'ShopNexa CI/CD pipeline completed successfully.'
+            echo 'ShopNexa build, tests, Docker image creation and push completed successfully!'
         }
 
         failure {
-            echo 'ShopNexa CI/CD pipeline failed. Check the failed stage and test reports.'
+            echo 'ShopNexa pipeline failed. Check the console output.'
         }
     }
 }
