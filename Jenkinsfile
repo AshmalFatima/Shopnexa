@@ -203,17 +203,24 @@ PY
         }
     }
 
+    
     post {
         always {
+            // Publish Maven unit test results
             junit allowEmptyResults: true,
                   testResults: '**/target/surefire-reports/TEST-*.xml'
-        }
 
-          archiveArtifacts(
+            // Publish Selenium functional test results
+            junit allowEmptyResults: true,
+                  testResults: 'test-results/functional-results.xml'
+
+            // Archive HTML report and failure screenshots
+            archiveArtifacts(
                 artifacts: 'test-results/**',
                 allowEmptyArchive: true,
                 fingerprint: true
-          )
+            )
+        }
 
         success {
             echo 'ShopNexa build, tests, Docker image creation and push completed successfully!'
@@ -223,4 +230,5 @@ PY
             echo 'ShopNexa pipeline failed. Check the console output.'
         }
     }
+
 }
