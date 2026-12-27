@@ -4,14 +4,19 @@ pipeline {
     agent {
         docker {
             image 'maven:3.9.12-eclipse-temurin-21'
-            args '-u 104:109 -e MAVEN_CONFIG=/tmp/.m2'
+            args '-u 104:109 -v /tmp/shopnexa-m2:/tmp/shopnexa-m2'
         }
+    }
+
+    environment {
+        MAVEN_OPTS = '-Dmaven.repo.local=/tmp/shopnexa-m2'
     }
 
     options {
         timestamps()
         disableConcurrentBuilds()
         skipDefaultCheckout(true)
+        
     }
 
     stages {
