@@ -213,7 +213,7 @@ PY
                 artifacts: 'test-results/**',
                 allowEmptyArchive: true,
                 fingerprint: true
-            
+          )
 
         success {
             echo 'ShopNexa build, tests, Docker image creation and push completed successfully!'
