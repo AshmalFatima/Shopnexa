@@ -1,6 +1,12 @@
 
 pipeline {
-    agent any
+    // Use Maven and Java 21 inside a Docker container
+    agent {
+        docker {
+            image 'maven:3.9.12-eclipse-temurin-21'
+            args '-u 104:109 -e MAVEN_CONFIG=/tmp/.m2'
+        }
+    }
 
     options {
         timestamps()
@@ -10,14 +16,15 @@ pipeline {
 
     stages {
 
-        // Stage 1: Get source code from your GitHub repository
+        // Stage 1: Checkout source code from GitHub
         stage('Checkout') {
             steps {
                 checkout scm
+                echo 'ShopNexa source code checked out successfully.'
             }
         }
 
-        // Stage 2: Build all Maven modules
+        // Stage 2: Build all Maven modules using Docker
         stage('Build') {
             steps {
                 sh 'java -version'
@@ -41,7 +48,7 @@ pipeline {
         }
 
         success {
-            echo 'ShopNexa build and tests completed successfully!'
+            echo 'ShopNexa Docker build and tests completed successfully!'
         }
 
         failure {
