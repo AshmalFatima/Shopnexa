@@ -59,6 +59,7 @@ pipeline {
             }
         }
 
+
         // Stage 4: Selenium Functional Testing
         stage('Functional Tests') {
 
@@ -73,7 +74,7 @@ pipeline {
 
                     mkdir -p test-results/screenshots
 
-                    echo "Starting Selenium Chrome..."
+                    echo "Starting Selenium Chrome container..."
 
                     docker rm -f shopnexa-selenium >/dev/null 2>&1 || true
 
@@ -83,7 +84,7 @@ pipeline {
                         --shm-size=2g \
                         selenium/standalone-chrome:latest
 
-                    echo "Waiting for Selenium..."
+                    echo "Waiting for Selenium to become ready..."
 
                     python3 - <<'PY'
 import json
@@ -107,7 +108,7 @@ for attempt in range(60):
     time.sleep(2)
 
 else:
-    raise SystemExit("Selenium failed to start within 120 seconds.")
+    raise SystemExit("Selenium failed to start.")
 PY
 
                     echo "Creating Python virtual environment..."
@@ -116,11 +117,9 @@ PY
 
                     . /tmp/shopnexa-functional-venv/bin/activate
 
-                    echo "Installing Selenium dependencies..."
-
                     pip install -r tests/functional/requirements.txt
 
-                    echo "Executing functional tests..."
+                    echo "Running Selenium functional tests..."
 
                     pytest tests/functional/test_shopnexa.py \
                         --junitxml=test-results/functional-results.xml \
@@ -138,7 +137,8 @@ PY
             }
         }
 
-        // Stage 5: Build, tag and push application images
+
+        // Stage 4: Build, tag and push application images
         stage('Docker Image Creation and Push') {
             steps {
                 withCredentials([
@@ -205,21 +205,15 @@ PY
 
     post {
         always {
-            // Publish Maven unit test results
             junit allowEmptyResults: true,
                   testResults: '**/target/surefire-reports/TEST-*.xml'
+        }
 
-            // Publish Selenium functional test results
-            junit allowEmptyResults: true,
-                  testResults: 'test-results/functional-results.xml'
-
-            // Archive HTML report and failure screenshots
-            archiveArtifacts(
+          archiveArtifacts(
                 artifacts: 'test-results/**',
                 allowEmptyArchive: true,
                 fingerprint: true
-            )
-        }
+            
 
         success {
             echo 'ShopNexa build, tests, Docker image creation and push completed successfully!'
