@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  AUTH_SERVICE_URL: "http://auth-service:8080"
+  PRODUCT_SERVICE_URL: "http://product-service:8082"
+  ORDER_SERVICE_URL: "http://order-service:8083"
+  PAYMENT_SERVICE_URL: "http://payment-service:8084"
+
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  KAFKA_LISTENERS_ENABLED: "true"
+
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+
+  MAIL_ENABLED: "true"
+  MAIL_HOST: "mailhog"
+  MAIL_PORT: "1025"
+  MAIL_SMTP_AUTH: "false"
+  MAIL_STARTTLS: "false"
+  MAIL_FROM: "no-reply@shopnexa.local"
+
+  JWT_ISSUER: "ecommerce-auth"
+  JWT_AUDIENCE: "ecommerce-api"
+  JWT_EXPIRATION_MS: "3600000"
+
+  JPA_SHOW_SQL: "false"
+  OUTBOX_ENABLED: "true"
+  RAZORPAY_CURRENCY: "INR"
